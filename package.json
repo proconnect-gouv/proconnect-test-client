@@ -36,7 +36,7 @@
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@types/node": "^26.6.6",
     "oxlint": "^1.92.0",
-    "oxlint-tsgolint": "7.0.2006",
+    "oxlint-tsgolint": "7.0.2008",
     "prettier": "^3.9.10",
     "typescript": "^7.0.2"
   },
