@@ -43,7 +43,7 @@
   "engineStrict": true,
   "engines": {
     "node": ">=26.13.1",
-    "npm": ">=10.9.11"
+    "npm": ">=12.2.3"
   },
   "prettier": {
     "plugins": [
