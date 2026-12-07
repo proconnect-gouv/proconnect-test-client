@@ -44,7 +44,9 @@ const parsed_env = z
     SITE_TITLE: z.string(),
     STYLESHEET_URL: optional_string,
     USERINFO_SIGNED_RESPONSE_ALG: optional_string,
-    XDA_REQUESTS_URL: optional_string.pipe(z.url().optional()),
+    XDA_REQUESTS_PATH: optional_string.pipe(
+      z.string().startsWith("/").optional(),
+    ),
   })
   .safeParse(process.env);
 
@@ -160,11 +162,8 @@ const get_provider_config = () =>
     config_options,
   );
 
-const CALLBACK_URL = "/login-callback";
-const XDA_REQUESTS_CALLBACK_URL = `/login-callback/xda-requests`;
-
 const AUTHORIZATION_DEFAULT_PARAMS = {
-  redirect_uri: `${env.HOST}${CALLBACK_URL}`,
+  redirect_uri: `${env.HOST}/login-callback`,
   scope: env.SCOPES,
   login_hint: env.LOGIN_HINT ?? null,
   acr_values: env.ACR_VALUES ?? null,
@@ -196,7 +195,7 @@ app.get("/", (c) => {
             }
           : { kind: "anonymous" },
         show_beta_features: env.SHOW_BETA_FEATURES,
-        show_xda_requests_button: env.XDA_REQUESTS_URL !== undefined,
+        show_xda_requests_button: env.XDA_REQUESTS_PATH !== undefined,
         stylesheet_url: env.STYLESHEET_URL,
         title: env.SITE_TITLE,
       },
@@ -375,18 +374,18 @@ const get_callback_controller_factory =
     return c.redirect(redirect_to);
   };
 
-app.get(CALLBACK_URL, get_callback_controller_factory("/"));
+app.get("/login-callback", get_callback_controller_factory("/"));
 
-if (env.XDA_REQUESTS_URL !== undefined) {
+if (env.XDA_REQUESTS_PATH !== undefined) {
   app.post(
     "/xda",
     get_authorization_controller_factory({
-      redirect_uri: `${env.HOST}${XDA_REQUESTS_CALLBACK_URL}`,
+      redirect_uri: `${env.HOST}/login-callback/xda-requests`,
     }),
   );
   app.get(
-    XDA_REQUESTS_CALLBACK_URL,
-    get_callback_controller_factory(env.XDA_REQUESTS_URL),
+    "/login-callback/xda-requests",
+    get_callback_controller_factory(`${env.PROVIDER}${env.XDA_REQUESTS_PATH}`),
   );
 }
 
