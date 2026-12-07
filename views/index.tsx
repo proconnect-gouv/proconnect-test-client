@@ -43,6 +43,7 @@ export type IndexViewModel = {
   default_params_value: string;
   session: SessionView;
   show_beta_features: boolean;
+  show_xda_requests_button: boolean;
   stylesheet_url: string | undefined;
   title: string;
 };
@@ -60,6 +61,12 @@ export const IndexPage = ({ view }: { view: IndexViewModel }) => (
         <SessionDetails session={view.session} />
       ) : null}
       <Interactions>
+        {view.show_xda_requests_button ? (
+          <ActionForm
+            name="xda"
+            label="Vérifier les demandes de connexion depuis un autre appareil"
+          />
+        ) : null}
         {view.show_beta_features ? <BetaInteractions /> : null}
       </Interactions>
       <AdvancedUsage default_params_value={view.default_params_value} />
