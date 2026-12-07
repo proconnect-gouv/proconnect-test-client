@@ -27,7 +27,7 @@
     "@tsconfig/node-ts": "23.6.5",
     "@tsconfig/strictest": "2.0.9",
     "dotenv-flow": "^4.1.0",
-    "hono": "^4.13.21",
+    "hono": "^4.13.23",
     "openid-client": "^6.9.1",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
