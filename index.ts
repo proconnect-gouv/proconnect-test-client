@@ -29,7 +29,6 @@ const parsed_env = z
     ACR_VALUE_FOR_CERTIFICATION_DIRIGEANT: optional_string,
     ACR_VALUES: optional_list,
     ACR_VALUES_FOR_MFA: optional_list,
-    CALLBACK_URL: z.string().startsWith("/"),
     CLIENT_ID: z.string().min(1),
     CLIENT_SECRET: z.string().min(1),
     EXTRA_PARAM_SP_NAME: optional_string,
@@ -45,6 +44,7 @@ const parsed_env = z
     SITE_TITLE: z.string(),
     STYLESHEET_URL: optional_string,
     USERINFO_SIGNED_RESPONSE_ALG: optional_string,
+    XDA_REQUESTS_URL: optional_string.pipe(z.url().optional()),
   })
   .safeParse(process.env);
 
@@ -160,8 +160,11 @@ const get_provider_config = () =>
     config_options,
   );
 
+const CALLBACK_URL = "/login-callback";
+const XDA_REQUESTS_CALLBACK_URL = `/login-callback/xda-requests`;
+
 const AUTHORIZATION_DEFAULT_PARAMS = {
-  redirect_uri: `${env.HOST}${env.CALLBACK_URL}`,
+  redirect_uri: `${env.HOST}${CALLBACK_URL}`,
   scope: env.SCOPES,
   login_hint: env.LOGIN_HINT ?? null,
   acr_values: env.ACR_VALUES ?? null,
@@ -193,6 +196,7 @@ app.get("/", (c) => {
             }
           : { kind: "anonymous" },
         show_beta_features: env.SHOW_BETA_FEATURES,
+        show_xda_requests_button: env.XDA_REQUESTS_URL !== undefined,
         stylesheet_url: env.STYLESHEET_URL,
         title: env.SITE_TITLE,
       },
@@ -322,53 +326,69 @@ app.post("/custom-connection", async (c) => {
   })(c);
 });
 
-app.get(env.CALLBACK_URL, async (c) => {
-  const { session } = c.var;
-  const current_url = new URL(c.req.url);
-  const forwarded_proto = c.req
-    .header("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim();
-  if (forwarded_proto !== undefined && forwarded_proto !== "")
-    current_url.protocol = forwarded_proto;
+const get_callback_controller_factory =
+  (redirect_to: string) => async (c: Context<AppEnv>) => {
+    const { session } = c.var;
+    const current_url = new URL(c.req.url);
+    const forwarded_proto = c.req
+      .header("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim();
+    if (forwarded_proto !== undefined && forwarded_proto !== "")
+      current_url.protocol = forwarded_proto;
 
-  const error = c.req.query("error");
-  if (error !== undefined && error !== "") {
-    throw new client.AuthorizationResponseError(
-      `${error} - ${c.req.query("error_description")}`,
-      { cause: current_url.searchParams },
-    );
-  }
+    const error = c.req.query("error");
+    if (error !== undefined && error !== "") {
+      throw new client.AuthorizationResponseError(
+        `${error} - ${c.req.query("error_description")}`,
+        { cause: current_url.searchParams },
+      );
+    }
 
-  const config = await get_provider_config();
+    const config = await get_provider_config();
 
-  const { pending_login } = session;
-  const tokens = await client.authorizationCodeGrant(
-    config,
-    current_url,
-    pending_login === undefined
-      ? undefined
-      : {
-          expectedNonce: pending_login.nonce,
-          expectedState: pending_login.state,
-        },
-  );
-
-  delete session.pending_login;
-  const claims = tokens.claims();
-  if (!claims) throw new Error("ID Token missing from the token response");
-  session.signed_in = {
-    id_token_hint: tokens.id_token,
-    idtoken: claims,
-    oauth2token: tokens,
-    userinfo: await client.fetchUserInfo(
+    const { pending_login } = session;
+    const tokens = await client.authorizationCodeGrant(
       config,
-      tokens.access_token,
-      claims.sub,
-    ),
+      current_url,
+      pending_login === undefined
+        ? undefined
+        : {
+            expectedNonce: pending_login.nonce,
+            expectedState: pending_login.state,
+          },
+    );
+
+    delete session.pending_login;
+    const claims = tokens.claims();
+    if (!claims) throw new Error("ID Token missing from the token response");
+    session.signed_in = {
+      id_token_hint: tokens.id_token,
+      idtoken: claims,
+      oauth2token: tokens,
+      userinfo: await client.fetchUserInfo(
+        config,
+        tokens.access_token,
+        claims.sub,
+      ),
+    };
+    return c.redirect(redirect_to);
   };
-  return c.redirect("/");
-});
+
+app.get(CALLBACK_URL, get_callback_controller_factory("/"));
+
+if (env.XDA_REQUESTS_URL !== undefined) {
+  app.post(
+    "/xda",
+    get_authorization_controller_factory({
+      redirect_uri: `${env.HOST}${XDA_REQUESTS_CALLBACK_URL}`,
+    }),
+  );
+  app.get(
+    XDA_REQUESTS_CALLBACK_URL,
+    get_callback_controller_factory(env.XDA_REQUESTS_URL),
+  );
+}
 
 app.post("/logout", async (c) => {
   const id_token_hint = c.var.session.signed_in?.id_token_hint;
