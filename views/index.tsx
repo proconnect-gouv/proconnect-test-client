@@ -63,6 +63,7 @@ export const IndexPage = ({ view }: { view: IndexViewModel }) => (
       <Interactions>
         {view.show_xda_requests_button ? (
           <ActionForm
+            method="get"
             name="xda"
             label="Vérifier les demandes de connexion depuis un autre appareil"
           />
@@ -144,9 +145,17 @@ const BetaInteractions = () => (
   </>
 );
 
-const ActionForm = ({ label, name }: { label: string; name: string }) => (
+const ActionForm = ({
+  label,
+  method = "post",
+  name,
+}: {
+  label: string;
+  method?: "get" | "post";
+  name: string;
+}) => (
   <>
-    <form action={`/${name}`} method="post">
+    <form action={`/${name}`} method={method}>
       <button id={name}>{label}</button>
     </form>
     <br />

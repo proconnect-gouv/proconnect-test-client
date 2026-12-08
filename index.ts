@@ -377,7 +377,7 @@ const get_callback_controller_factory =
 app.get("/login-callback", get_callback_controller_factory("/"));
 
 if (env.XDA_REQUESTS_PATH !== undefined) {
-  app.post(
+  app.get(
     "/xda",
     get_authorization_controller_factory({
       redirect_uri: `${env.HOST}/login-callback/xda-requests`,
