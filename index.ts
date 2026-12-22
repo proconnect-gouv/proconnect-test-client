@@ -377,12 +377,25 @@ const get_callback_controller_factory =
 app.get("/login-callback", get_callback_controller_factory("/"));
 
 if (env.XDA_REQUESTS_PATH !== undefined) {
-  app.get(
-    "/xda",
-    get_authorization_controller_factory({
+  app.get("/xda", (c) => {
+    const email = c.req.query("email");
+    const essential_acrs = (c.req.query("essential_acrs") ?? "")
+      .split(" ")
+      .filter(Boolean);
+
+    return get_authorization_controller_factory({
       redirect_uri: `${env.HOST}/login-callback/xda-requests`,
-    }),
-  );
+      ...(!!email && { login_hint: email }),
+      claims: {
+        id_token: {
+          amr: { essential: true },
+          ...(essential_acrs.length > 0 && {
+            acr: { essential: true, values: essential_acrs },
+          }),
+        },
+      },
+    })(c);
+  });
   app.get(
     "/login-callback/xda-requests",
     get_callback_controller_factory(`${env.PROVIDER}${env.XDA_REQUESTS_PATH}`),
