@@ -81,6 +81,17 @@ authorized_scopes: openid email profile organization
 
 More clients are available at: https://github.com/proconnect-gouv/moncomptepro/blob/main/scripts/fixtures.sql
 
+## `/xda` route
+
+When `XDA_REQUESTS_PATH` is set, the `/xda` route starts a ProConnect connection, then redirects to the `XDA_REQUESTS_PATH` page of the provider. The cross-device authentication email links to it with two optional query params, passed on as is to ProConnect:
+
+| Param            | Format                          | Sent to ProConnect as                                     |
+| :--------------- | :------------------------------ | :-------------------------------------------------------- |
+| `email`          | An email address                | `login_hint`                                              |
+| `essential_acrs` | A list of acrs, space-separated | `claims.id_token.acr` with `essential: true` and `values` |
+
+Example: `/xda?email=jean.dupont@example.gouv.fr&essential_acrs=eidas2+eidas3` (`+` is an encoded space)
+
 ## Logs
 
 The server writes one JSON object per line on stdout. Each request emits an `http.server.request.completed` event, and an unhandled error emits an `http.server.request.exception` event with its `cause` chain under `exception.causes`. The error page shows the request id: search the logs for that `request.id` to find both events.
